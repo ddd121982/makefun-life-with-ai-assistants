@@ -17,17 +17,28 @@ ENTRY = (
 )
 
 assert 1 <= len(ENTRY) <= 140, f"entry is {len(ENTRY)} chars, gate is 1-140"
+# One-liner sanity: single line, clean edges, ends as a sentence, and
+# the concrete detail the joke hangs on ("six tabs") is still there.
+assert "\n" not in ENTRY and ENTRY == ENTRY.strip() and ENTRY.endswith(".")
+assert "six tabs" in ENTRY, "the concrete detail went missing"
 
 
 def main() -> None:
+    errors: list[str] = []
     for target in (Path("/output/entry.txt"), Path("./output/entry.txt")):
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(ENTRY + "\n", encoding="utf-8")
+            # Verify the bytes on disk, not just that write returned;
+            # a mismatch tries the fallback path instead of passing.
+            if target.read_text(encoding="utf-8") != ENTRY + "\n":
+                errors.append(f"{target}: read-back mismatch")
+                continue
             return
-        except OSError:
+        except OSError as exc:
+            errors.append(f"{target}: {exc}")
             continue
-    raise OSError("could not write entry.txt to /output or ./output")
+    raise OSError("could not write entry.txt (" + "; ".join(errors) + ")")
 
 
 if __name__ == "__main__":
